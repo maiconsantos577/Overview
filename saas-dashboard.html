@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulse — Analytics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f12;
+    --surface: #13161b;
+    --surface2: #1a1e25;
+    --border: rgba(255,255,255,0.07);
+    --border-hover: rgba(255,255,255,0.13);
+    --text: #f0f2f5;
+    --muted: #6b7280;
+    --accent: #4f7cff;
+    --accent-dim: rgba(79,124,255,0.12);
+    --green: #22d3a0;
+    --green-dim: rgba(34,211,160,0.1);
+    --red: #f87171;
+    --red-dim: rgba(248,113,113,0.1);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.1);
+    --mono: 'DM Mono', monospace;
+    --sans: 'Inter', sans-serif;
+    --sidebar-w: 220px;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  html { font-size: 14px; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; overflow-x: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    padding: 0 0 1.5rem;
+  }
+
+  .sidebar-logo {
+    display: flex; align-items: center; gap: 10px;
+    padding: 1.5rem 1.25rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.75rem;
+  }
+  .logo-mark {
+    width: 28px; height: 28px;
+    background: var(--accent);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: #fff; letter-spacing: -0.5px;
+  }
+  .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.3px; }
+
+  .nav-section-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 1rem 1.25rem 0.4rem;
+    font-weight: 500;
+  }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 0.55rem 1.25rem;
+    font-size: 13.5px;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 0;
+    transition: color 0.15s, background 0.15s;
+    text-decoration: none;
+    position: relative;
+    margin: 1px 0.5rem;
+    border-radius: 8px;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+  .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: -4px; top: 20%; bottom: 20%;
+    width: 3px;
+    background: var(--accent);
+    border-radius: 0 2px 2px 0;
+  }
+  .nav-icon { font-size: 15px; opacity: 0.85; }
+  .nav-badge {
+    margin-left: auto;
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 20px;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 0 0.75rem;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+  }
+  .user-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 0.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .user-row:hover { background: var(--surface2); }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent) 0%, #7c5cff 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: #fff; flex-shrink: 0;
+  }
+  .user-info { flex: 1; min-width: 0; }
+  .user-name { font-size: 12.5px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role { font-size: 11px; color: var(--muted); }
+
+  /* ── Main ── */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ── Topbar ── */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 2rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 50;
+    gap: 1rem;
+  }
+  .topbar-left { display: flex; flex-direction: column; gap: 1px; }
+  .topbar-title { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; }
+  .topbar-sub { font-size: 12px; color: var(--muted); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .range-tabs { display: flex; background: var(--surface2); border-radius: 8px; padding: 3px; gap: 2px; }
+  .range-tab {
+    font-size: 12px; font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 6px;
+    color: var(--muted);
+    cursor: pointer;
+    border: none; background: transparent;
+    transition: all 0.15s;
+    font-family: var(--sans);
+  }
+  .range-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+  .range-tab:hover:not(.active) { color: var(--text); }
+
+  .icon-btn {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--muted);
+    transition: all 0.15s; font-size: 15px;
+  }
+  .icon-btn:hover { border-color: var(--border-hover); color: var(--text); }
+
+  .btn-primary {
+    display: flex; align-items: center; gap: 6px;
+    padding: 0 14px; height: 34px;
+    background: var(--accent);
+    color: #fff; font-size: 13px; font-weight: 500;
+    border: none; border-radius: 8px; cursor: pointer;
+    font-family: var(--sans);
+    transition: opacity 0.15s;
+  }
+  .btn-primary:hover { opacity: 0.88; }
+
+  /* ── Content ── */
+  .content { padding: 1.75rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+  /* ── Alert banner ── */
+  .alert-bar {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--amber-dim);
+    border: 1px solid rgba(251,191,36,0.2);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    font-size: 13px;
+  }
+  .alert-dot { width: 7px; height: 7px; background: var(--amber); border-radius: 50%; flex-shrink: 0; }
+  .alert-text { color: var(--amber); flex: 1; }
+  .alert-close { color: var(--muted); cursor: pointer; font-size: 16px; margin-left: auto; background: none; border: none; line-height: 1; }
+
+  /* ── Metrics ── */
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    display: flex; flex-direction: column; gap: 0.75rem;
+    transition: border-color 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric-card:hover { border-color: var(--border-hover); }
+  .metric-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .metric-card.accent-blue::after { background: var(--accent); }
+  .metric-card.accent-green::after { background: var(--green); }
+  .metric-card.accent-red::after { background: var(--red); }
+  .metric-card.accent-amber::after { background: var(--amber); }
+
+  .metric-header { display: flex; align-items: flex-start; justify-content: space-between; }
+  .metric-label { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .metric-icon {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .metric-icon.blue { background: var(--accent-dim); color: var(--accent); }
+  .metric-icon.green { background: var(--green-dim); color: var(--green); }
+  .metric-icon.red { background: var(--red-dim); color: var(--red); }
+  .metric-icon.amber { background: var(--amber-dim); color: var(--amber); }
+
+  .metric-value { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; font-family: var(--mono); }
+  .metric-footer { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .delta { display: flex; align-items: center; gap: 3px; font-weight: 500; font-family: var(--mono); }
+  .delta.up { color: var(--green); }
+  .delta.dn { color: var(--red); }
+  .delta-label { color: var(--muted); }
+
+  /* ── Grid ── */
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 1.25rem; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: 14px; font-weight: 500; }
+  .card-body { padding: 1.25rem; }
+  .card-badge {
+    font-size: 11px; font-weight: 500;
+    padding: 3px 9px; border-radius: 20px;
+    font-family: var(--mono);
+  }
+  .card-badge.green { background: var(--green-dim); color: var(--green); }
+  .card-badge.blue { background: var(--accent-dim); color: var(--accent); }
+
+  /* ── Revenue chart ── */
+  #revChartWrap { position: relative; width: 100%; height: 220px; }
+
+  /* ── Custom legend ── */
+  .chart-legend { display: flex; gap: 18px; padding: 0 1.25rem 0.75rem; }
+  .cl-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .cl-swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* ── Donut ── */
+  .donut-wrap { display: flex; align-items: center; gap: 1.5rem; padding: 0.5rem 0; }
+  #pieChartWrap { position: relative; width: 120px; height: 120px; flex-shrink: 0; }
+  .donut-labels { flex: 1; display: flex; flex-direction: column; gap: 9px; }
+  .dl-row { display: flex; align-items: center; justify-content: space-between; }
+  .dl-name { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .dl-swatch { width: 8px; height: 8px; border-radius: 2px; }
+  .dl-pct { font-size: 13px; font-weight: 500; font-family: var(--mono); color: var(--text); }
+  .dl-bar-wrap { height: 2px; background: var(--surface2); border-radius: 2px; margin-top: 3px; width: 100%; }
+  .dl-bar { height: 2px; border-radius: 2px; }
+
+  /* ── Table ── */
+  .tbl { width: 100%; border-collapse: collapse; }
+  .tbl th {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); font-weight: 500;
+    padding: 0 1.25rem 0.75rem;
+    text-align: left; border-bottom: 1px solid var(--border);
+  }
+  .tbl td { padding: 0.9rem 1.25rem; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .tbl tr:last-child td { border-bottom: none; }
+  .tbl tbody tr { transition: background 0.1s; }
+  .tbl tbody tr:hover { background: var(--surface2); }
+
+  .co-name { display: flex; align-items: center; gap: 10px; }
+  .co-avatar {
+    width: 28px; height: 28px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 600; flex-shrink: 0;
+  }
+  .co-title { font-weight: 500; color: var(--text); font-size: 13px; }
+  .co-sub { font-size: 11px; color: var(--muted); }
+
+  .plan-pill {
+    font-size: 11px; font-weight: 500; font-family: var(--mono);
+    padding: 2px 9px; border-radius: 20px;
+    border: 1px solid;
+  }
+  .plan-pill.ent { border-color: rgba(79,124,255,0.3); color: var(--accent); }
+  .plan-pill.pro { border-color: rgba(34,211,160,0.3); color: var(--green); }
+  .plan-pill.str { border-color: var(--border); color: var(--muted); }
+
+  .status-dot { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .dot.green { background: var(--green); }
+  .dot.amber { background: var(--amber); }
+  .dot.red { background: var(--red); }
+
+  .mrr-val { font-family: var(--mono); font-weight: 500; font-size: 13px; }
+
+  /* ── Horizontal bar chart ── */
+  #planChartWrap { position: relative; width: 100%; height: 180px; }
+
+  /* ── Activity feed ── */
+  .activity { display: flex; flex-direction: column; gap: 0; }
+  .act-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 0.85rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .act-item:last-child { border-bottom: none; }
+  .act-icon {
+    width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 13px;
+    margin-top: 1px;
+  }
+  .act-icon.green { background: var(--green-dim); color: var(--green); }
+  .act-icon.red { background: var(--red-dim); color: var(--red); }
+  .act-icon.blue { background: var(--accent-dim); color: var(--accent); }
+  .act-icon.amber { background: var(--amber-dim); color: var(--amber); }
+  .act-text { flex: 1; }
+  .act-title { font-size: 13px; color: var(--text); line-height: 1.4; }
+  .act-title strong { font-weight: 500; }
+  .act-time { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 1100px) {
+    .grid-2-1, .grid-2 { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 780px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; }
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .content { padding: 1rem; }
+    .topbar { padding: 0.75rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">P</div>
+    <span class="logo-name">Pulse</span>
+  </div>
+
+  <span class="nav-section-label">Main</span>
+  <a class="nav-item active" href="#">
+    <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    Overview
+  </a>
+  <a class="nav-item" href="#">
+    <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    Analytics
+    <span class="nav-badge">New</span>
+  </a>
+  <a class="nav-item" href="#">
+    <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    Customers
+  </a>
+  <a class="nav-item" href="#">
+    <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+    Billing
+  </a>
+
+  <span class="nav-section-label">System</span>
+  <a class="nav-item" href="#">
+    <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+    Integrations
+  </a>
+  <a class="nav-item" href="#">
+    <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+    Settings
+  </a>
+
+  <div class="sidebar-footer">
+    <div class="user-row">
+      <div class="avatar">JD</div>
+      <div class="user-info">
+        <div class="user-name">Jordan Davis</div>
+        <div class="user-role">Admin</div>
+      </div>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+    </div>
+  </div>
+</aside>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-title">Overview</span>
+      <span class="topbar-sub">June 2026 · All workspaces</span>
+    </div>
+    <div class="topbar-right">
+      <div class="range-tabs">
+        <button class="range-tab">7d</button>
+        <button class="range-tab">30d</button>
+        <button class="range-tab active">90d</button>
+        <button class="range-tab">1y</button>
+      </div>
+      <div class="icon-btn" title="Filter">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+      </div>
+      <button class="btn-primary">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export
+      </button>
+    </div>
+  </header>
+
+  <!-- Content -->
+  <main class="content">
+
+    <!-- Alert -->
+    <div class="alert-bar" id="alertBar">
+      <div class="alert-dot"></div>
+      <span class="alert-text"><strong>Heads up:</strong> Arco Fintech has shown a 30% drop in usage over the last 14 days — consider reaching out.</span>
+      <button class="alert-close" onclick="document.getElementById('alertBar').remove()">✕</button>
+    </div>
+
+    <!-- Metrics -->
+    <div class="metrics">
+      <div class="metric-card accent-blue">
+        <div class="metric-header">
+          <span class="metric-label">Monthly Recurring Revenue</span>
+          <div class="metric-icon blue">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+        </div>
+        <div class="metric-value">$148.3k</div>
+        <div class="metric-footer">
+          <span class="delta up">↑ 12.4%</span>
+          <span class="delta-label">vs last month</span>
+        </div>
+      </div>
+
+      <div class="metric-card accent-green">
+        <div class="metric-header">
+          <span class="metric-label">Active Customers</span>
+          <div class="metric-icon green">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+        </div>
+        <div class="metric-value">2,847</div>
+        <div class="metric-footer">
+          <span class="delta up">↑ 8.1%</span>
+          <span class="delta-label">vs last month</span>
+        </div>
+      </div>
+
+      <div class="metric-card accent-red">
+        <div class="metric-header">
+          <span class="metric-label">Churn Rate</span>
+          <div class="metric-icon red">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
+          </div>
+        </div>
+        <div class="metric-value">2.3%</div>
+        <div class="metric-footer">
+          <span class="delta dn">↑ 0.2pp</span>
+          <span class="delta-label">vs last month</span>
+        </div>
+      </div>
+
+      <div class="metric-card accent-amber">
+        <div class="metric-header">
+          <span class="metric-label">Avg. LTV</span>
+          <div class="metric-icon amber">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </div>
+        </div>
+        <div class="metric-value">$3.2k</div>
+        <div class="metric-footer">
+          <span class="delta up">↑ 5.7%</span>
+          <span class="delta-label">vs last month</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Revenue chart + donut -->
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Revenue over time</span>
+          <span class="card-badge green">+12.4% MoM</span>
+        </div>
+        <div style="padding: 1rem 1.25rem 0.5rem;">
+          <div class="chart-legend">
+            <span class="cl-item"><span class="cl-swatch" style="background:#4f7cff;"></span>MRR</span>
+            <span class="cl-item"><span class="cl-swatch" style="background:#22d3a0;"></span>New revenue</span>
+          </div>
+          <div id="revChartWrap"><canvas id="revChart" role="img" aria-label="Monthly revenue chart from January to June 2026">MRR: Jan $98k, Feb $105k, Mar $110k, Apr $118k, May $132k, Jun $148k.</canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Acquisition channels</span>
+          <span class="card-badge blue">Q2 2026</span>
+        </div>
+        <div class="card-body">
+          <div class="donut-wrap">
+            <div id="pieChartWrap"><canvas id="pieChart" width="120" height="120" role="img" aria-label="Acquisition channel distribution">Organic 42%, Paid 28%, Referral 18%, Partners 12%.</canvas></div>
+            <div class="donut-labels">
+              <div>
+                <div class="dl-row"><span class="dl-name"><span class="dl-swatch" style="background:#4f7cff;"></span>Organic</span><span class="dl-pct">42%</span></div>
+                <div class="dl-bar-wrap"><div class="dl-bar" style="width:42%;background:#4f7cff;"></div></div>
+              </div>
+              <div>
+                <div class="dl-row"><span class="dl-name"><span class="dl-swatch" style="background:#f87171;"></span>Paid</span><span class="dl-pct">28%</span></div>
+                <div class="dl-bar-wrap"><div class="dl-bar" style="width:28%;background:#f87171;"></div></div>
+              </div>
+              <div>
+                <div class="dl-row"><span class="dl-name"><span class="dl-swatch" style="background:#22d3a0;"></span>Referral</span><span class="dl-pct">18%</span></div>
+                <div class="dl-bar-wrap"><div class="dl-bar" style="width:18%;background:#22d3a0;"></div></div>
+              </div>
+              <div>
+                <div class="dl-row"><span class="dl-name"><span class="dl-swatch" style="background:#888;"></span>Partners</span><span class="dl-pct">12%</span></div>
+                <div class="dl-bar-wrap"><div class="dl-bar" style="width:12%;background:#888;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table + Activity -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Top customers</span>
+          <span style="font-size:12px;color:var(--muted);cursor:pointer;">View all →</span>
+        </div>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Plan</th>
+              <th>MRR</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <div class="co-name">
+                  <div class="co-avatar" style="background:rgba(79,124,255,0.12);color:#4f7cff;">VS</div>
+                  <div><div class="co-title">Vega Systems</div><div class="co-sub">New York, US</div></div>
+                </div>
+              </td>
+              <td><span class="plan-pill ent">Enterprise</span></td>
+              <td><span class="mrr-val">$8,400</span></td>
+              <td><span class="status-dot"><span class="dot green"></span>Active</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="co-name">
+                  <div class="co-avatar" style="background:rgba(34,211,160,0.1);color:#22d3a0;">ND</div>
+                  <div><div class="co-title">NovaDrift</div><div class="co-sub">Austin, US</div></div>
+                </div>
+              </td>
+              <td><span class="plan-pill pro">Pro</span></td>
+              <td><span class="mrr-val">$4,200</span></td>
+              <td><span class="status-dot"><span class="dot green"></span>Active</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="co-name">
+                  <div class="co-avatar" style="background:rgba(251,191,36,0.1);color:#fbbf24;">AF</div>
+                  <div><div class="co-title">Arco Fintech</div><div class="co-sub">Chicago, US</div></div>
+                </div>
+              </td>
+              <td><span class="plan-pill pro">Pro</span></td>
+              <td><span class="mrr-val">$3,800</span></td>
+              <td><span class="status-dot"><span class="dot amber"></span>At risk</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="co-name">
+                  <div class="co-avatar" style="background:rgba(255,255,255,0.06);color:var(--muted);">LT</div>
+                  <div><div class="co-title">Loop Tech</div><div class="co-sub">Seattle, US</div></div>
+                </div>
+              </td>
+              <td><span class="plan-pill str">Starter</span></td>
+              <td><span class="mrr-val">$1,900</span></td>
+              <td><span class="status-dot"><span class="dot green"></span>Active</span></td>
+            </tr>
+            <tr>
+              <td>
+                <div class="co-name">
+                  <div class="co-avatar" style="background:rgba(248,113,113,0.1);color:#f87171;">PC</div>
+                  <div><div class="co-title">Pivot Cloud</div><div class="co-sub">Miami, US</div></div>
+                </div>
+              </td>
+              <td><span class="plan-pill str">Starter</span></td>
+              <td><span class="mrr-val">$1,200</span></td>
+              <td><span class="status-dot"><span class="dot red"></span>Churned</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:1.25rem;">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Customers by plan</span>
+          </div>
+          <div class="card-body" style="padding-top:0.75rem;">
+            <div id="planChartWrap"><canvas id="planChart" role="img" aria-label="Customers by plan: Starter 1420, Pro 980, Enterprise 447">Starter: 1420, Pro: 980, Enterprise: 447.</canvas></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Recent activity</span>
+          </div>
+          <div class="activity">
+            <div class="act-item">
+              <div class="act-icon green">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <div class="act-text">
+                <div class="act-title"><strong>Vega Systems</strong> upgraded to Enterprise</div>
+                <div class="act-time">2 hours ago</div>
+              </div>
+            </div>
+            <div class="act-item">
+              <div class="act-icon red">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+              </div>
+              <div class="act-text">
+                <div class="act-title"><strong>Pivot Cloud</strong> cancelled their subscription</div>
+                <div class="act-time">5 hours ago</div>
+              </div>
+            </div>
+            <div class="act-item">
+              <div class="act-icon blue">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+              </div>
+              <div class="act-text">
+                <div class="act-title"><strong>NovaDrift</strong> renewed for 12 months</div>
+                <div class="act-time">Yesterday, 4:30 PM</div>
+              </div>
+            </div>
+            <div class="act-item">
+              <div class="act-icon amber">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              </div>
+              <div class="act-text">
+                <div class="act-title"><strong>Arco Fintech</strong> flagged as at-risk account</div>
+                <div class="act-time">Yesterday, 11:00 AM</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// Range tabs
+document.querySelectorAll('.range-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.range-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+const gridColor = 'rgba(255,255,255,0.05)';
+const tickColor = '#6b7280';
+
+// Revenue chart
+new Chart(document.getElementById('revChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+    datasets: [
+      {
+        label: 'MRR',
+        data: [98,105,110,118,132,148],
+        backgroundColor: 'rgba(79,124,255,0.7)',
+        hoverBackgroundColor: '#4f7cff',
+        borderRadius: 5,
+        borderSkipped: false,
+        order: 2
+      },
+      {
+        label: 'New revenue',
+        data: [18,22,19,28,31,38],
+        type: 'line',
+        borderColor: '#22d3a0',
+        backgroundColor: 'rgba(34,211,160,0.07)',
+        fill: true,
+        tension: 0.45,
+        pointBackgroundColor: '#22d3a0',
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        borderWidth: 2,
+        order: 1
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1a1e25',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        titleColor: '#f0f2f5',
+        bodyColor: '#9ca3af',
+        padding: 10,
+        callbacks: { label: ctx => ' $' + ctx.parsed.y + 'k' }
+      }
+    },
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { color: tickColor, font: { size: 11 } },
+        border: { display: false }
+      },
+      y: {
+        grid: { color: gridColor },
+        ticks: { color: tickColor, font: { size: 11 }, callback: v => '$' + v + 'k' },
+        border: { display: false }
+      }
+    }
+  }
+});
+
+// Donut chart
+new Chart(document.getElementById('pieChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Organic','Paid','Referral','Partners'],
+    datasets: [{
+      data: [42,28,18,12],
+      backgroundColor: ['#4f7cff','#f87171','#22d3a0','#6b7280'],
+      borderWidth: 0,
+      hoverOffset: 6
+    }]
+  },
+  options: {
+    responsive: false,
+    cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1a1e25',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        titleColor: '#f0f2f5',
+        bodyColor: '#9ca3af',
+        callbacks: { label: c => ' ' + c.label + ': ' + c.parsed + '%' }
+      }
+    }
+  }
+});
+
+// Plan horizontal bar
+new Chart(document.getElementById('planChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Enterprise','Pro','Starter'],
+    datasets: [{
+      data: [447,980,1420],
+      backgroundColor: ['rgba(79,124,255,0.8)','rgba(79,124,255,0.5)','rgba(79,124,255,0.25)'],
+      hoverBackgroundColor: ['#4f7cff','#4f7cff','#4f7cff'],
+      borderRadius: 4,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1a1e25',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        titleColor: '#f0f2f5',
+        bodyColor: '#9ca3af',
+        callbacks: { label: c => ' ' + c.parsed.x.toLocaleString() + ' customers' }
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: gridColor },
+        ticks: { color: tickColor, font: { size: 11 } },
+        border: { display: false }
+      },
+      y: {
+        grid: { display: false },
+        ticks: { color: '#d1d5db', font: { size: 12 } },
+        border: { display: false }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
